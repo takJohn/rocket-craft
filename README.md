@@ -2,7 +2,7 @@
 
 **Play Online:** [https://takjohn.github.io/rocket-craft/](https://takjohn.github.io/rocket-craft/)
 
-**Rocket Craft** is a 3D pop-up papercraft rocket lander built with [Three.js](https://threejs.org/) and the [xikhar/papercraft](https://github.com/xikhar/papercraft) skill, inspired by the Game Boy Color game **Rocket Boy** (`RocketBoy-v2.0.gbc`).
+**Rocket Craft** is a 3D pop-up papercraft rocket lander built with [Three.js](https://threejs.org/) and the [xikhar/papercraft](https://github.com/xikhar/papercraft) skill.
 
 Pilot a handcrafted cardstock rocket from **Launch Pad A** across a sunlit summer-morning pop-up diorama—navigating around towers, fuel silos, coastal ridges, and shifting breezes to touch down safely upright on three landing pads.
 
@@ -68,11 +68,10 @@ Score is awarded based on landing smoothness and remaining fuel, with a 1–3 st
 ```text
 .
 ├── index.html                  # Cardstock HUD, telemetry, controls, and import map
+├── favicon.svg                 # Papercraft rocket favicon
 ├── scene.js                    # Rocket Craft 3D world, rocket physics, missions, and camera
 ├── harness.js                  # Fixed papercraft 3D rendering, lighting, and hinge harness
-├── lib/                        # Papercraft kit (paperkit-2d/3d, motion, life, sound, music)
-├── RocketBoy-v2.0.gbc          # Original Game Boy Color Rocket Boy ROM inspiration
-└── .agents/skills/papercraft/  # Installed papercraft agent skill
+└── lib/                        # Papercraft kit (paperkit-2d/3d, motion, life, sound, music)
 ```
 
 ---
