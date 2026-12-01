@@ -912,11 +912,148 @@ function buildRocket() {
   reticle.position.y = 0.04;
   H.scene.add(reticle);
 
-  return { root, bodyPivot, flamePivot, reticle, ringMat };
+  return { root, bodyPivot, crossGroup, flamePivot, reticle, ringMat };
 }
 
 const rocketModel = buildRocket();
 H.scene.add(rocketModel.root);
+
+// ---- 8b. Break-Apart Papercraft Rocket Debris (for crashes!) ---------------------------------------------------------
+function buildRocketDebris() {
+  const pieces = [];
+  const addPiece = (pts, paint, seed, localPos, localRotY, popDir) => {
+    const mesh = makeCard(pts, { paper: H.paper, seed, paint, back: 'mirror' });
+    mesh.visible = false;
+    H.scene.add(mesh);
+    pieces.push({
+      mesh,
+      localPos: new THREE.Vector3(...localPos),
+      localRotY,
+      popDir: new THREE.Vector3(...popDir),
+      vx: 0, vy: 0, vz: 0,
+      rx: 0, ry: 0, rz: 0,
+      settled: false,
+      bounces: 0,
+      flatTargetX: Math.PI / 2,
+    });
+  };
+
+  // 1-2. Vermilion nosecone halves (un-slot from each other)
+  const nosePts = [[-0.84, -0.46], [0.84, -0.46], [0, 0.80]];
+  const paintNose = (P) => {
+    P.gradient(P2.shade(C.rust, 0.1), P2.shade(C.rust, -0.14), 0.35);
+    P.innerShade(C.ink, { alpha: 0.28, blurPx: 5 });
+  };
+  addPiece(nosePts, paintNose, 111, [0, 3.10, 0], 0, [0.35, 1.35, 0.35]);
+  addPiece(nosePts, paintNose, 112, [0, 3.10, 0], Math.PI / 2, [-0.35, 1.25, -0.35]);
+
+  // 3-4. Cream fuselage body halves (front with porthole window, side with rivets)
+  const bodyPts = [[-0.88, -1.0], [0.88, -1.0], [0.84, 1.0], [-0.84, 1.0]];
+  const paintBody = (showWindow) => (P) => {
+    const { box, g } = P;
+    P.gradient(C.cream, P2.shade(C.cream, -0.1), 0.35);
+    P.draw(() => {
+      // Teal racing stripe near top of body
+      g.fillStyle = C.teal;
+      g.fillRect(box.x0 - 1, box.y0 + box.h * 0.84, box.w + 2, box.h * 0.16);
+      // Rivet seams
+      g.fillStyle = P2.rgba(C.ink, 0.35);
+      for (let i = 0; i < 4; i++) {
+        g.beginPath();
+        g.arc(box.x0 + box.w * 0.22, box.y0 + box.h * (0.14 + i * 0.17), box.w * 0.028, 0, Math.PI * 2);
+        g.arc(box.x0 + box.w * 0.78, box.y0 + box.h * (0.14 + i * 0.17), box.w * 0.028, 0, Math.PI * 2);
+        g.fill();
+      }
+      if (showWindow) {
+        const wx = box.x0 + box.w * 0.5;
+        const wy = box.y0 + box.h * 0.52;
+        const wr = box.w * 0.24;
+        g.fillStyle = C.gold;
+        g.beginPath(); g.arc(wx, wy, wr * 1.28, 0, Math.PI * 2); g.fill();
+        g.fillStyle = C.tealDark;
+        g.beginPath(); g.arc(wx, wy, wr, 0, Math.PI * 2); g.fill();
+        g.fillStyle = C.cream;
+        g.beginPath(); g.arc(wx - wr * 0.32, wy + wr * 0.32, wr * 0.28, 0, Math.PI * 2); g.fill();
+      }
+    });
+    P.innerShade(C.ink, { alpha: 0.26, blurPx: 5 });
+  };
+  addPiece(bodyPts, paintBody(true), 113, [0, 1.64, 0], 0, [0.9, 0.85, 0.4]);
+  addPiece(bodyPts, paintBody(false), 114, [0, 1.64, 0], Math.PI / 2, [-0.9, 0.95, -0.4]);
+
+  // 5-8. Four swept rust-red cardstock fins popping outward in 4 directions
+  const leftFinPts = [[0.43, 0.84], [-0.53, -0.20], [-0.41, -0.60], [0.51, -0.04]];
+  const rightFinPts = [[-0.43, 0.84], [0.53, -0.20], [0.41, -0.60], [-0.51, -0.04]];
+  const paintFin = (P) => {
+    P.gradient(P2.shade(C.rust, 0.08), P2.shade(C.rust, -0.18), 0.4);
+    P.innerShade(C.ink, { alpha: 0.3, blurPx: 4 });
+  };
+  addPiece(leftFinPts, paintFin, 115, [-1.23, 0.60, 0], 0, [-1.4, 0.8, 0.25]);
+  addPiece(rightFinPts, paintFin, 116, [1.23, 0.60, 0], 0, [1.4, 0.8, -0.25]);
+  addPiece(leftFinPts, paintFin, 117, [0, 0.60, 1.23], Math.PI / 2, [0.25, 0.8, 1.4]);
+  addPiece(rightFinPts, paintFin, 118, [0, 0.60, -1.23], Math.PI / 2, [-0.25, 0.8, -1.4]);
+
+  // 9. Dark-iron nozzle bell
+  const nozzlePts = [[-0.48, 0.20], [0.48, 0.20], [0.60, -0.20], [-0.60, -0.20]];
+  const paintNozzle = (P) => {
+    P.gradient(C.tarmacDark, C.ink, 0.45);
+    P.innerShade(C.ink, { alpha: 0.35, blurPx: 4 });
+  };
+  addPiece(nozzlePts, paintNozzle, 119, [0, 0.48, 0], 0, [0.2, 0.55, -0.8]);
+
+  return pieces;
+}
+
+const rocketDebris = buildRocketDebris();
+let crashModalTimer = null;
+
+function resetRocketDebris() {
+  if (crashModalTimer) {
+    clearTimeout(crashModalTimer);
+    crashModalTimer = null;
+  }
+  rocketModel.crossGroup.visible = true;
+  for (const d of rocketDebris) {
+    d.mesh.visible = false;
+  }
+}
+
+function scatterRocketDebris() {
+  rocketModel.crossGroup.visible = false;
+  rocketModel.root.position.set(state.x, state.y, state.z);
+  rocketModel.bodyPivot.rotation.set(state.pitch, 0, state.roll);
+  rocketModel.root.updateMatrixWorld(true);
+
+  const baseQuat = new THREE.Quaternion();
+  rocketModel.crossGroup.getWorldQuaternion(baseQuat);
+  const localRotQ = new THREE.Quaternion();
+  const yAxis = new THREE.Vector3(0, 1, 0);
+  const worldPos = new THREE.Vector3();
+  const worldPop = new THREE.Vector3();
+
+  for (const d of rocketDebris) {
+    worldPos.copy(d.localPos).applyMatrix4(rocketModel.crossGroup.matrixWorld);
+    worldPos.y = Math.max(surfaceHeightAt(worldPos.x, worldPos.z).y + 0.25, worldPos.y);
+    d.mesh.position.copy(worldPos);
+
+    localRotQ.setFromAxisAngle(yAxis, d.localRotY);
+    d.mesh.quaternion.copy(baseQuat).multiply(localRotQ);
+
+    worldPop.copy(d.popDir).applyQuaternion(baseQuat);
+    const popSpeed = 2.6 + Math.random() * 2.4;
+    d.vx = state.vx * 0.42 + worldPop.x * popSpeed + (Math.random() - 0.5) * 1.4;
+    d.vy = Math.max(1.8, Math.abs(state.vy) * 0.35) + worldPop.y * (2.4 + Math.random() * 1.8);
+    d.vz = state.vz * 0.42 + worldPop.z * popSpeed + (Math.random() - 0.5) * 1.4;
+
+    d.rx = (Math.random() - 0.5) * 10;
+    d.ry = (Math.random() - 0.5) * 8;
+    d.rz = (Math.random() - 0.5) * 10;
+    d.settled = false;
+    d.bounces = 0;
+    d.flatTargetX = Math.random() < 0.5 ? Math.PI / 2 : -Math.PI / 2;
+    d.mesh.visible = true;
+  }
+}
 
 // ---- 9. Paper Smoke Puffs & Landing Confetti -------------------------------------------------------------------------
 const puffs = [];
@@ -1071,6 +1208,7 @@ function loadMission(idx, resetFromLaunch = true) {
   state.flightTime = 0;
   rocketModel.bodyPivot.rotation.set(0, 0, 0);
   rocketModel.flamePivot.visible = false;
+  resetRocketDebris();
 
   elMissionName.textContent = m.name;
   elMissionDesc.textContent = m.desc;
@@ -1113,15 +1251,19 @@ function triggerCrash(reason) {
   state.phase = 'crashed';
   state.thrusting = false;
   rocketModel.flamePivot.visible = false;
-  state.crashSpinX = (Math.random() < 0.5 ? 1 : -1) * 1.32;
-  state.crashSpinZ = (Math.random() - 0.5) * 0.9;
-  for (let i = 0; i < 10; i++) {
-    const a = (i / 10) * Math.PI * 2;
-    spawnPuff(state.x, state.y + 0.6, state.z, Math.cos(a) * 3.8, 1.2 + Math.random() * 2, Math.sin(a) * 3.8, 1.0);
+  scatterRocketDebris();
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    spawnPuff(state.x, state.y + 0.8, state.z, Math.cos(a) * 4.2, 1.4 + Math.random() * 2.2, Math.sin(a) * 4.2, 1.0);
   }
   H.recordFlap({ size: 0.9, up: false, pan: 0 });
   elStatus.textContent = 'Crashed — press R to relaunch';
-  showResult(false, reason);
+  // Brief pause so the player sees the paper rocket burst apart before the modal appears
+  if (crashModalTimer) clearTimeout(crashModalTimer);
+  crashModalTimer = setTimeout(() => {
+    crashModalTimer = null;
+    if (state.phase === 'crashed') showResult(false, reason);
+  }, 650);
 }
 
 function triggerLanding(impactVy) {
@@ -1401,8 +1543,59 @@ H.onStep((time, dt) => {
       }
     }
   } else if (state.phase === 'crashed') {
-    rocketModel.bodyPivot.rotation.x += (state.crashSpinX - rocketModel.bodyPivot.rotation.x) * (1 - Math.exp(-dt * 8));
-    rocketModel.bodyPivot.rotation.z += (state.crashSpinZ - rocketModel.bodyPivot.rotation.z) * (1 - Math.exp(-dt * 8));
+    const dragAir = Math.exp(-dt * 0.75);
+    const settleLerp = 1 - Math.exp(-dt * 9);
+    for (const d of rocketDebris) {
+      if (!d.mesh.visible) continue;
+      if (!d.settled) {
+        d.vy -= GRAVITY * 0.88 * dt;
+        d.vx *= dragAir;
+        d.vz *= dragAir;
+        d.mesh.position.x += d.vx * dt;
+        d.mesh.position.y += d.vy * dt;
+        d.mesh.position.z += d.vz * dt;
+        d.mesh.rotation.x += d.rx * dt;
+        d.mesh.rotation.y += d.ry * dt;
+        d.mesh.rotation.z += d.rz * dt;
+
+        const floorY = surfaceHeightAt(d.mesh.position.x, d.mesh.position.z).y + 0.08;
+        if (d.mesh.position.y <= floorY) {
+          d.mesh.position.y = floorY;
+          if (d.vy < -1.5 && d.bounces < 2) {
+            d.vy = -d.vy * 0.28;
+            d.vx *= 0.58;
+            d.vz *= 0.58;
+            d.rx *= 0.5;
+            d.ry *= 0.6;
+            d.rz *= 0.5;
+            d.bounces += 1;
+          } else {
+            d.vy = 0;
+            d.settled = true;
+            // Wrap Euler angles so the card settles onto its nearest flat face without unwinding spins
+            const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+            d.mesh.rotation.x = wrap(d.mesh.rotation.x);
+            d.mesh.rotation.y = wrap(d.mesh.rotation.y);
+            d.mesh.rotation.z = wrap(d.mesh.rotation.z);
+            d.flatTargetX = d.mesh.rotation.x >= 0 ? Math.PI / 2 : -Math.PI / 2;
+          }
+        }
+      } else {
+        // Slide to a stop and lay flat like real cardstock on the page/pad
+        d.vx *= Math.exp(-dt * 7);
+        d.vz *= Math.exp(-dt * 7);
+        d.mesh.position.x += d.vx * dt;
+        d.mesh.position.z += d.vz * dt;
+        const floorY = surfaceHeightAt(d.mesh.position.x, d.mesh.position.z).y + 0.08;
+        if (floorY < d.mesh.position.y - 0.15) {
+          d.settled = false;
+        } else {
+          d.mesh.position.y = floorY;
+          d.mesh.rotation.x += (d.flatTargetX - d.mesh.rotation.x) * settleLerp;
+          d.mesh.rotation.z += (0 - d.mesh.rotation.z) * settleLerp;
+        }
+      }
+    }
   }
 
   // Sync rocket mesh, flame plume, and ground reticle
