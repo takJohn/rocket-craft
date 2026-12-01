@@ -1,0 +1,5 @@
+# Local OS & editor files
+.DS_Store
+
+# Local agent skills
+.agents/

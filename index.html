@@ -1,0 +1,393 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rocket Craft — Papercraft Rocket Lander</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    --paper: #fafcfe;
+    --paper-deep: #eaf1f5;
+    --ink: #223344;
+    --ink-soft: #546a7d;
+    --terra: #3b8ec2;
+    --red: #de4b3e;
+    --teal: #3aa382;
+    --gold: #efb834;
+    --sage: #3f8f5b;
+  }
+  * { box-sizing: border-box; user-select: none; }
+  html, body {
+    margin: 0;
+    height: 100%;
+    overflow: hidden;
+    background: #bcd5a0;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    color: var(--ink);
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    touch-action: none;
+  }
+
+  /* Papercraft cardstock HUD */
+  .hud-card {
+    position: fixed;
+    z-index: 10;
+    background: var(--paper);
+    border: 2px solid var(--ink);
+    border-radius: 5px;
+    box-shadow: 3px 4px 0 rgba(54, 33, 24, 0.28), inset 0 1px 0 rgba(255, 250, 240, 0.85);
+    padding: 10px 14px;
+    pointer-events: auto;
+  }
+
+  .hud-top-left {
+    top: 16px;
+    left: 16px;
+    min-width: 220px;
+  }
+  .brand-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    border-bottom: 1.5px dashed rgba(54, 33, 24, 0.25);
+    padding-bottom: 6px;
+    margin-bottom: 6px;
+  }
+  .brand-title {
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: var(--red);
+    text-transform: uppercase;
+  }
+  .score-badge {
+    font-family: 'Courier New', monospace;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--ink);
+    background: var(--paper-deep);
+    padding: 2px 7px;
+    border-radius: 3px;
+    border: 1px solid rgba(54, 33, 24, 0.35);
+  }
+  .mission-label {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--ink);
+  }
+  .mission-sub {
+    font-size: 11.5px;
+    font-style: italic;
+    color: var(--ink-soft);
+    margin-top: 2px;
+  }
+  .pad-dots {
+    display: flex;
+    gap: 6px;
+    margin-top: 8px;
+  }
+  .pad-btn {
+    flex: 1;
+    font-family: 'Courier New', monospace;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 4px 6px;
+    background: var(--paper-deep);
+    color: var(--ink);
+    border: 1.5px solid var(--ink);
+    border-radius: 3px;
+    cursor: pointer;
+    transition: transform 0.08s ease, background 0.12s ease;
+  }
+  .pad-btn:hover { transform: translateY(-1px); background: #efe2c8; }
+  .pad-btn.active { background: var(--terra); color: #fff8ea; }
+  .pad-btn.cleared { background: var(--teal); color: #fff8ea; }
+
+  .hud-top-right {
+    top: 16px;
+    right: 16px;
+    width: 224px;
+    font-family: 'Courier New', monospace;
+  }
+  .telem-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 12px;
+    margin-bottom: 5px;
+  }
+  .telem-row:last-child { margin-bottom: 0; }
+  .telem-key {
+    font-weight: 700;
+    color: var(--ink-soft);
+    letter-spacing: 0.04em;
+  }
+  .telem-val {
+    font-weight: 700;
+    color: var(--ink);
+  }
+  .telem-val.ok { color: var(--sage); }
+  .telem-val.warn { color: #b97518; }
+  .telem-val.danger { color: var(--red); }
+
+  .fuel-track {
+    width: 118px;
+    height: 11px;
+    background: var(--paper-deep);
+    border: 1.5px solid var(--ink);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+  .fuel-fill {
+    height: 100%;
+    width: 100%;
+    background: linear-gradient(90deg, var(--terra), var(--gold));
+    transition: width 0.06s linear;
+  }
+  .fuel-fill.low { background: var(--red); }
+
+  .status-pill {
+    margin-top: 7px;
+    padding-top: 6px;
+    border-top: 1.5px dashed rgba(54, 33, 24, 0.22);
+    font-family: Georgia, serif;
+    font-size: 12px;
+    font-style: italic;
+    color: var(--ink-soft);
+    text-align: center;
+  }
+
+  /* Bottom bar */
+  .hud-bottom {
+    position: fixed;
+    z-index: 10;
+    left: 50%;
+    bottom: 14px;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 7px 14px;
+    background: rgba(250, 252, 254, 0.94);
+    border: 2px solid var(--ink);
+    border-radius: 5px;
+    box-shadow: 3px 3px 0 rgba(34, 51, 68, 0.2);
+    font-size: 12.5px;
+    white-space: nowrap;
+  }
+  .kbd {
+    display: inline-block;
+    font-family: 'Courier New', monospace;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 1px 5px;
+    background: var(--paper-deep);
+    border: 1.5px solid var(--ink);
+    border-radius: 3px;
+    margin: 0 2px;
+  }
+  .hud-divider {
+    width: 1.5px;
+    height: 16px;
+    background: rgba(54, 33, 24, 0.25);
+  }
+  .mini-btn {
+    font-family: Georgia, serif;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 3px 9px;
+    background: var(--paper-deep);
+    color: var(--ink);
+    border: 1.5px solid var(--ink);
+    border-radius: 3px;
+    cursor: pointer;
+  }
+  .mini-btn:hover { background: #efe2c8; }
+
+  /* Center Mission Result Card */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+    z-index: 20;
+  }
+  .modal-card {
+    display: none;
+    pointer-events: auto;
+    width: 330px;
+    background: var(--paper);
+    border: 2.5px solid var(--ink);
+    border-radius: 6px;
+    box-shadow: 6px 7px 0 rgba(54, 33, 24, 0.34), inset 0 1px 0 rgba(255, 250, 240, 0.9);
+    padding: 18px 20px;
+    text-align: center;
+  }
+  .modal-card.show { display: block; animation: popIn 0.22s cubic-bezier(0.2, 1.35, 0.4, 1); }
+  @keyframes popIn {
+    from { opacity: 0; transform: translateY(14px) scale(0.95); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  .modal-stamp {
+    display: inline-block;
+    font-family: 'Courier New', monospace;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    padding: 3px 10px;
+    border: 2px solid currentColor;
+    border-radius: 3px;
+    transform: rotate(-2deg);
+    margin-bottom: 8px;
+  }
+  .modal-stamp.success { color: var(--teal); }
+  .modal-stamp.fail { color: var(--red); }
+  .modal-title {
+    font-size: 22px;
+    font-weight: 700;
+    margin: 2px 0 6px;
+  }
+  .modal-stars {
+    font-size: 22px;
+    letter-spacing: 4px;
+    color: var(--gold);
+    text-shadow: 1px 1px 0 var(--ink);
+    margin-bottom: 8px;
+  }
+  .modal-msg {
+    font-size: 13.5px;
+    color: var(--ink-soft);
+    line-height: 1.4;
+    margin: 0 0 12px;
+  }
+  .modal-stats {
+    font-family: 'Courier New', monospace;
+    font-size: 12px;
+    background: var(--paper-deep);
+    border: 1.5px dashed rgba(54, 33, 24, 0.35);
+    border-radius: 4px;
+    padding: 8px 10px;
+    margin-bottom: 14px;
+    text-align: left;
+  }
+  .modal-stats div { display: flex; justify-content: space-between; margin: 2px 0; }
+  .modal-actions {
+    display: flex;
+    gap: 8px;
+    justify-content: center;
+  }
+  .primary-btn {
+    font-family: Georgia, serif;
+    font-size: 13.5px;
+    font-weight: 700;
+    padding: 8px 16px;
+    background: var(--terra);
+    color: #fff8ea;
+    border: 2px solid var(--ink);
+    border-radius: 4px;
+    box-shadow: 2px 2px 0 var(--ink);
+    cursor: pointer;
+  }
+  .primary-btn:hover { background: #d46440; transform: translateY(-1px); }
+  .secondary-btn {
+    font-family: Georgia, serif;
+    font-size: 13.5px;
+    font-weight: 700;
+    padding: 8px 14px;
+    background: var(--paper-deep);
+    color: var(--ink);
+    border: 2px solid var(--ink);
+    border-radius: 4px;
+    box-shadow: 2px 2px 0 var(--ink);
+    cursor: pointer;
+  }
+  .secondary-btn:hover { background: #efe2c8; transform: translateY(-1px); }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+    "papercraft/": "./"
+  }
+}
+</script>
+</head>
+<body>
+
+<div class="hud-card hud-top-left" id="hud-left">
+  <div class="brand-row">
+    <div class="brand-title">Rocket Craft</div>
+    <div class="score-badge" id="score-val">0 PTS</div>
+  </div>
+  <div class="mission-label" id="mission-name">Pad 1: Training Mesa</div>
+  <div class="mission-sub" id="mission-desc">Lift off and touch down gently on the beacon pad.</div>
+  <div class="pad-dots" id="pad-buttons">
+    <button class="pad-btn active" data-pad="0">PAD 1</button>
+    <button class="pad-btn" data-pad="1">PAD 2</button>
+    <button class="pad-btn" data-pad="2">PAD 3</button>
+  </div>
+</div>
+
+<div class="hud-card hud-top-right" id="hud-right">
+  <div class="telem-row">
+    <span class="telem-key">FUEL</span>
+    <div class="fuel-track"><div class="fuel-fill" id="fuel-bar"></div></div>
+  </div>
+  <div class="telem-row">
+    <span class="telem-key">ALT</span>
+    <span class="telem-val" id="alt-val">0.0 m</span>
+  </div>
+  <div class="telem-row">
+    <span class="telem-key">V-SPD</span>
+    <span class="telem-val ok" id="vspd-val">0.0 m/s</span>
+  </div>
+  <div class="telem-row">
+    <span class="telem-key">TILT</span>
+    <span class="telem-val ok" id="tilt-val">0°</span>
+  </div>
+  <div class="telem-row">
+    <span class="telem-key">DIST</span>
+    <span class="telem-val" id="dist-val">0.0 m</span>
+  </div>
+  <div class="telem-row">
+    <span class="telem-key">WIND</span>
+    <span class="telem-val" id="wind-val">CALM</span>
+  </div>
+  <div class="status-pill" id="flight-status">Ready on Launch Pad</div>
+</div>
+
+<div class="modal-backdrop">
+  <div class="modal-card" id="result-modal">
+    <div class="modal-stamp success" id="modal-stamp">SAFE LANDING</div>
+    <div class="modal-title" id="modal-title">Touchdown!</div>
+    <div class="modal-stars" id="modal-stars">★★★</div>
+    <p class="modal-msg" id="modal-msg"></p>
+    <div class="modal-stats" id="modal-stats"></div>
+    <div class="modal-actions">
+      <button class="primary-btn" id="modal-primary">Next Mission</button>
+      <button class="secondary-btn" id="modal-secondary">Relaunch (R)</button>
+    </div>
+  </div>
+</div>
+
+<div class="hud-bottom" id="hint">
+  <span><span class="kbd">SPACE</span> Thrust</span>
+  <span><span class="kbd">W</span><span class="kbd">A</span><span class="kbd">S</span><span class="kbd">D</span> / Arrows Tilt</span>
+  <span><span class="kbd">R</span> Relaunch</span>
+  <div class="hud-divider"></div>
+  <button class="mini-btn" id="mood-btn">Light: Morning</button>
+  <button class="mini-btn" id="fold-btn">Fold Book</button>
+</div>
+
+<script type="module" src="./scene.js"></script>
+</body>
+</html>
