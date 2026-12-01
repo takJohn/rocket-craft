@@ -110,7 +110,7 @@ const SUMMER_MOODS = {
 };
 
 // ---- 2. Missions & Pads ----------------------------------------------------------------------------------------------
-const LAUNCH_PAD = { x: -14, z: 4, r: 3.4, y: 0.45, name: 'Launch Pad A' };
+const LAUNCH_PAD = { x: -14, z: 4, r: 3.4, y: 0.45, shape: 'circle', name: 'Launch Pad A' };
 
 const MISSIONS = [
   {
@@ -118,7 +118,7 @@ const MISSIONS = [
     code: 'PAD 1',
     name: 'Pad 1: Meadow Field',
     desc: 'Calm summer morning air. Lift off and touch down gently on Pad 01.',
-    pad: { x: 12, z: 2, r: 3.6, y: 0.35 },
+    pad: { x: 12, z: 2, r: 3.6, y: 0.35, shape: 'circle', name: 'Pad 1' },
     wind: [0, 0],
     windLabel: 'CALM',
     fuel: 100,
@@ -128,7 +128,7 @@ const MISSIONS = [
     code: 'PAD 2',
     name: 'Pad 2: Ridge Deck',
     desc: 'Elevated deck among the coastal hills. Watch the light morning breeze.',
-    pad: { x: 15.5, z: -12.5, r: 3.1, y: 2.6 },
+    pad: { x: 15.5, z: -12.5, r: 3.1, hw: 3.1 * 0.96, y: 2.6, shape: 'box', name: 'Pad 2' },
     wind: [1.35, -0.35],
     windLabel: 'E 4 kt',
     fuel: 100,
@@ -138,11 +138,16 @@ const MISSIONS = [
     code: 'PAD 3',
     name: 'Pad 3: Lookout Summit',
     desc: 'High landing platform past the radar tower. Brisk coastal gusts!',
-    pad: { x: -2.5, z: -18.5, r: 2.8, y: 4.1 },
+    pad: { x: -2.5, z: -18.5, r: 2.8, hw: 2.8 * 0.96, y: 4.1, shape: 'box', name: 'Pad 3' },
     wind: [-2.1, 0.85],
     windLabel: 'WSW 7 kt',
     fuel: 110,
   },
+];
+
+const ALL_PADS = [
+  { ...LAUNCH_PAD, kind: 'launch', padIdx: -1 },
+  ...MISSIONS.map((m, i) => ({ ...m.pad, kind: 'pad', padIdx: i })),
 ];
 
 // ---- 3. Harness Setup ------------------------------------------------------------------------------------------------
@@ -510,7 +515,7 @@ const launchPlinth = prismFold(P2.shape.ngon(8, LAUNCH_PAD.r), {
   },
   print: H.cardOpts(LAUNCH_PAD.x, LAUNCH_PAD.z),
 });
-popup(null, null, { node: launchPlinth, x: LAUNCH_PAD.x, z: LAUNCH_PAD.z, height: LAUNCH_PAD.y });
+popup(null, null, { node: launchPlinth, x: LAUNCH_PAD.x, z: LAUNCH_PAD.z, height: LAUNCH_PAD.y, level: true });
 
 // Launch Gantry Tower next to Launch Pad A
 const gantryPos = { x: LAUNCH_PAD.x - 4.4, z: LAUNCH_PAD.z - 1.2 };
@@ -665,10 +670,10 @@ const pad1Plinth = prismFold(P2.shape.ngon(8, MISSIONS[0].pad.r), {
   },
   print: H.cardOpts(MISSIONS[0].pad.x, MISSIONS[0].pad.z),
 });
-popup(null, null, { node: pad1Plinth, x: MISSIONS[0].pad.x, z: MISSIONS[0].pad.z, height: MISSIONS[0].pad.y });
+popup(null, null, { node: pad1Plinth, x: MISSIONS[0].pad.x, z: MISSIONS[0].pad.z, height: MISSIONS[0].pad.y, level: true });
 
 const buildElevatedPad = (m, seed) => {
-  const w = m.pad.r * 1.92;
+  const w = m.pad.hw * 2;
   const plat = platform({
     w,
     d: w,
@@ -685,7 +690,9 @@ const buildElevatedPad = (m, seed) => {
     },
     print: H.cardOpts(m.pad.x, m.pad.z),
   });
-  popup(null, null, { node: plat, x: m.pad.x, z: m.pad.z, height: m.pad.y });
+  // platform() places its front face at z=0 and extends its deck from z=0 to z=-d,
+  // so shift by +w/2 to center the deck directly over (m.pad.x, m.pad.z).
+  popup(null, null, { node: plat, x: m.pad.x, z: m.pad.z + w / 2, height: m.pad.y, level: true });
 };
 buildElevatedPad(MISSIONS[1], 42);
 buildElevatedPad(MISSIONS[2], 43);
@@ -1010,13 +1017,42 @@ const elModalStats = document.getElementById('modal-stats');
 const elModalPrimary = document.getElementById('modal-primary');
 const elModalSecondary = document.getElementById('modal-secondary');
 
-function surfaceHeightAt(x, z) {
-  if (Math.hypot(x - LAUNCH_PAD.x, z - LAUNCH_PAD.z) <= LAUNCH_PAD.r) return { y: LAUNCH_PAD.y, kind: 'launch' };
-  for (let i = 0; i < MISSIONS.length; i++) {
-    const p = MISSIONS[i].pad;
-    if (Math.hypot(x - p.x, z - p.z) <= p.r) return { y: p.y, kind: 'pad', padIdx: i };
+function inPadFootprint(pad, x, z, margin = 0) {
+  if (pad.shape === 'box') {
+    const half = pad.hw + margin;
+    return Math.abs(x - pad.x) <= half && Math.abs(z - pad.z) <= half;
   }
-  return { y: 0, kind: 'ground' };
+  return Math.hypot(x - pad.x, z - pad.z) <= pad.r + margin;
+}
+
+function pushOutOfPad(pad, x, z, margin = 0) {
+  if (pad.shape === 'box') {
+    const half = pad.hw + margin;
+    const dx = x - pad.x;
+    const dz = z - pad.z;
+    const penX = half - Math.abs(dx);
+    const penZ = half - Math.abs(dz);
+    if (penX < penZ) {
+      const sx = dx >= 0 ? 1 : -1;
+      return { x: pad.x + sx * half, z, nx: sx, nz: 0 };
+    }
+    const sz = dz >= 0 ? 1 : -1;
+    return { x, z: pad.z + sz * half, nx: 0, nz: sz };
+  }
+  const dx = x - pad.x;
+  const dz = z - pad.z;
+  const d = Math.hypot(dx, dz) || 1e-4;
+  const nx = dx / d;
+  const nz = dz / d;
+  const rad = pad.r + margin;
+  return { x: pad.x + nx * rad, z: pad.z + nz * rad, nx, nz };
+}
+
+function surfaceHeightAt(x, z) {
+  for (const pad of ALL_PADS) {
+    if (inPadFootprint(pad, x, z)) return { y: pad.y, kind: pad.kind, padIdx: pad.padIdx, pad };
+  }
+  return { y: 0, kind: 'ground', padIdx: -1, pad: null };
 }
 
 function loadMission(idx, resetFromLaunch = true) {
@@ -1260,6 +1296,10 @@ H.onStep((time, dt) => {
     state.vx *= drag;
     state.vz *= drag;
 
+    const prevX = state.x;
+    const prevY = state.y;
+    const prevZ = state.z;
+
     state.x += state.vx * dt;
     state.y += state.vy * dt;
     state.z += state.vz * dt;
@@ -1278,27 +1318,76 @@ H.onStep((time, dt) => {
       }
     }
 
-    // Ground / Pad touchdown check
+    // Pad top-deck (swept) + solid pad side collisions + ground touchdown
     if (state.phase === 'flying') {
-      const surf = surfaceHeightAt(state.x, state.z);
-      if (state.y <= surf.y) {
-        const impactVy = Math.abs(state.vy);
-        const impactVh = Math.hypot(state.vx, state.vz);
-        const tiltRad = Math.hypot(state.pitch, state.roll);
-        state.y = surf.y;
+      const ROCKET_RADIUS = 0.82;
+      const impactVy = Math.abs(state.vy);
+      const impactVh = Math.hypot(state.vx, state.vz);
+      const tiltRad = Math.hypot(state.pitch, state.roll);
+      let landedOnPad = false;
 
-        if (surf.kind === 'pad' && surf.padIdx === state.missionIdx) {
-          if (impactVy <= SAFE_VY && impactVh <= SAFE_VH && tiltRad <= SAFE_TILT) {
-            triggerLanding(impactVy);
-          } else {
-            const why = impactVy > SAFE_VY
-              ? `Came in too fast (${impactVy.toFixed(1)} m/s)!`
-              : tiltRad > SAFE_TILT
-                ? `Too tilted on touchdown (${Math.round(THREE.MathUtils.radToDeg(tiltRad))}°)!`
-                : 'Too much sideways drift on touchdown!';
-            triggerCrash(why);
+      // 1. Swept top-surface check: descending onto any pad deck from above
+      for (const pad of ALL_PADS) {
+        if (prevY >= pad.y - 0.15 && state.y <= pad.y) {
+          const dy = prevY - state.y;
+          const t = dy > 1e-5 ? THREE.MathUtils.clamp((prevY - pad.y) / dy, 0, 1) : 1;
+          const hitX = prevX + (state.x - prevX) * t;
+          const hitZ = prevZ + (state.z - prevZ) * t;
+          if (inPadFootprint(pad, hitX, hitZ, 0.15) || inPadFootprint(pad, state.x, state.z, 0.15)) {
+            state.y = pad.y;
+            landedOnPad = true;
+
+            if (pad.kind === 'pad' && pad.padIdx === state.missionIdx) {
+              if (impactVy <= SAFE_VY && impactVh <= SAFE_VH && tiltRad <= SAFE_TILT) {
+                triggerLanding(impactVy);
+              } else {
+                const why = impactVy > SAFE_VY
+                  ? `Came in too fast (${impactVy.toFixed(1)} m/s)!`
+                  : tiltRad > SAFE_TILT
+                    ? `Too tilted on touchdown (${Math.round(THREE.MathUtils.radToDeg(tiltRad))}°)!`
+                    : 'Too much sideways drift on touchdown!';
+                triggerCrash(why);
+              }
+            } else if (impactVy > SAFE_VY + 1.2 || tiltRad > SAFE_TILT + 0.12) {
+              triggerCrash(`Hard impact on ${pad.name} (${impactVy.toFixed(1)} m/s)!`);
+            } else {
+              state.vy = 0;
+              state.vx *= 0.65;
+              state.vz *= 0.65;
+              if (state.fuel <= 0.5 && impactVh < 0.4) {
+                triggerCrash('Out of fuel short of the landing pad!');
+              }
+            }
+            break;
           }
-        } else if (impactVy > SAFE_VY + 1.2 || tiltRad > SAFE_TILT + 0.12) {
+        }
+      }
+
+      // 2. Solid pad side/wall collision: prevent flying through the sides or underside of elevated pads
+      if (state.phase === 'flying' && !landedOnPad) {
+        for (const pad of ALL_PADS) {
+          if (state.y < pad.y - 0.12 && inPadFootprint(pad, state.x, state.z, ROCKET_RADIUS)) {
+            const hitSpeed = Math.hypot(state.vx, state.vz);
+            const pushed = pushOutOfPad(pad, state.x, state.z, ROCKET_RADIUS);
+            state.x = pushed.x;
+            state.z = pushed.z;
+            const vn = state.vx * pushed.nx + state.vz * pushed.nz;
+            if (vn < 0) {
+              state.vx -= vn * pushed.nx;
+              state.vz -= vn * pushed.nz;
+            }
+            if (pad.y >= 1.5 && hitSpeed > 3.2) {
+              triggerCrash(`Clipped the side of ${pad.name}!`);
+              break;
+            }
+          }
+        }
+      }
+
+      // 3. Ground plane touchdown
+      if (state.phase === 'flying' && !landedOnPad && state.y <= 0) {
+        state.y = 0;
+        if (impactVy > SAFE_VY + 1.2 || tiltRad > SAFE_TILT + 0.12) {
           triggerCrash(`Hard impact off-pad (${impactVy.toFixed(1)} m/s)!`);
         } else {
           // Gentle off-pad rest: can still lift off if fuel remains!
