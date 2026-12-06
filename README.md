@@ -2,6 +2,9 @@
 
 **Play Online:** [https://takjohn.github.io/rocket-craft/](https://takjohn.github.io/rocket-craft/)
 
+![Rocket Craft — 3D pop-up papercraft rocket lander](screenshot.png)
+*The sunlit summer-morning papercraft launch range featuring the handcrafted cardstock rocket, Mission Control radar tower, elevated landing pads, and live flight telemetry HUD.*
+
 **Rocket Craft** is a 3D pop-up papercraft rocket lander built with [Three.js](https://threejs.org/) and the [xikhar/papercraft](https://github.com/xikhar/papercraft) skill.
 
 Pilot a handcrafted cardstock rocket from **Launch Pad A** across a sunlit summer-morning pop-up diorama—navigating around towers, fuel silos, coastal ridges, and shifting breezes to touch down safely upright on three landing pads.
